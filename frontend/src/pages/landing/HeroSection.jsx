@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { UsersRound } from 'lucide-react'
 import { startHeroParticles } from './_heroParticles'
 import { publicApi } from '../../api/axios'
 import { registerLogoTap } from '../../utils/logoSecretTaps'
@@ -62,7 +61,6 @@ export default function HeroSection() {
   const [pinnedAnnouncements, setPinnedAnnouncements] = useState([])
   const [loading, setLoading] = useState(true)
   const [realtimeNonce, setRealtimeNonce] = useState(0)
-  const [memberStats, setMemberStats] = useState({ registered_members: 0, approved_members: 0 })
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -207,22 +205,6 @@ export default function HeroSection() {
     fetchPinnedAnnouncements()
 
   }, [realtimeNonce])
-
-  useEffect(() => {
-    let active = true
-
-    const fetchMemberStats = async () => {
-      try {
-        const res = await publicApi.get('/members/public-stats/')
-        if (active) setMemberStats(res.data)
-      } catch (err) {
-        console.error('Failed to fetch member stats:', err)
-      }
-    }
-
-    fetchMemberStats()
-    return () => { active = false }
-  }, [])
 
   useRealtimeContent(RESOURCES.ANNOUNCEMENTS, () => {
 
@@ -424,26 +406,6 @@ export default function HeroSection() {
         </p>
 
 
-
-        {/* Registered members stat */}
-        <div className="hero-after mb-8 inline-flex w-full max-w-xs items-center gap-3 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-3 backdrop-blur-sm sm:mb-8 sm:w-auto sm:max-w-none">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/15 text-cyan-300">
-            <UsersRound className="h-4 w-4" />
-          </span>
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-xl font-bold leading-none text-white">
-                {memberStats.registered_members.toLocaleString()}
-              </span>
-              <span className="text-[10px] font-medium text-cyan-200/60">
-                {memberStats.approved_members.toLocaleString()} approved
-              </span>
-            </div>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-200/80">
-              Registered Members
-            </p>
-          </div>
-        </div>
 
         {/* CTA Buttons */}
 
