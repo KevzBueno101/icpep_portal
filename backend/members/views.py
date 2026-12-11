@@ -176,7 +176,10 @@ class MemberStatsAPIView(APIView):
         login_start = timezone.localdate() - timedelta(days=self.LOGIN_WINDOW_DAYS - 1)
         login_counts = {}
         for row in (
-            LoginEvent.objects.filter(created_at__date__gte=login_start)
+            LoginEvent.objects.filter(
+                created_at__date__gte=login_start,
+                user__role='MEMBER',
+            )
             .annotate(day=TruncDate('created_at'))
             .values('day')
             .annotate(count=Count('user', distinct=True))
