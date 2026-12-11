@@ -191,6 +191,10 @@ const AdminMembership = () => {
       const response = await api.post(`/members/${id}/approve/`, {
         membership_status: newStatus
       })
+      if (response?.__queued) {
+        toast.success(`Member status change to ${newStatus} saved — will sync when you are back online.`)
+        return
+      }
       window.dispatchEvent(new CustomEvent(EVENTS.MEMBER_LIST_UPDATED))
       toast.success(`Member status updated to ${newStatus}`)
       // Update local state
@@ -232,16 +236,26 @@ const AdminMembership = () => {
     try {
       // membership_status is read-only on the PATCH endpoint; send profile fields only
       const { membership_status, ...profileFields } = editForm
-      await api.patch(`/members/${editTarget.id}/`, profileFields)
+      const patchRes = await api.patch(`/members/${editTarget.id}/`, profileFields)
 
       // If status changed, use the approve endpoint which handles it properly
       if (membership_status !== editTarget.membership_status) {
         const approveRes = await api.post(`/members/${editTarget.id}/approve/`, {
           membership_status,
         })
+        if (patchRes?.__queued || approveRes?.__queued) {
+          toast.success('Changes saved offline — they will sync when you are back online.')
+          setEditTarget(null)
+          return
+        }
         window.dispatchEvent(new CustomEvent(EVENTS.MEMBER_LIST_UPDATED))
         setMembers((prev) => prev.map((m) => (m.id === editTarget.id ? approveRes.data : m)))
       } else {
+        if (patchRes?.__queued) {
+          toast.success('Changes saved offline — they will sync when you are back online.')
+          setEditTarget(null)
+          return
+        }
         window.dispatchEvent(new CustomEvent(EVENTS.MEMBER_LIST_UPDATED))
         setMembers((prev) => prev.map((m) => (m.id === editTarget.id ? { ...m, ...profileFields } : m)))
       }
@@ -267,7 +281,12 @@ const AdminMembership = () => {
     if (!deleteTarget) return
     setIsDeleting(true)
     try {
-      await api.delete(`/members/${deleteTarget.id}/`)
+      const deleteRes = await api.delete(`/members/${deleteTarget.id}/`)
+      if (deleteRes?.__queued) {
+        toast.success('Delete saved offline — it will sync when you are back online.')
+        setDeleteTarget(null)
+        return
+      }
       window.dispatchEvent(new CustomEvent(EVENTS.MEMBER_LIST_UPDATED))
       setMembers((prev) => prev.filter((m) => m.id !== deleteTarget.id))
       toast.success(
@@ -369,6 +388,14 @@ try {
       const response = hasProof
         ? await api.post('/members/', buildFormData(payload, { payment_proof_image: paymentProofFile }))
         : await api.post('/members/', payload)
+
+      if (response?.__queued) {
+        toast.success('Member saved offline — it will be created when you are back online.')
+        setIsAddModalOpen(false)
+        setPaymentProofFile(null)
+        setPaymentProofPreview('')
+        return
+      }
 
       // Prepend newly added member into local records dynamically
       setMembers((prev) => [response.data, ...prev])

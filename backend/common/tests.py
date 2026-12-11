@@ -1,12 +1,17 @@
+from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import SimpleTestCase, override_settings
+from django.http import JsonResponse
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from common.middleware import IdempotencyMiddleware
+from common.models import IdempotencyKey
 from common.throttles import PublicStatsAnonThrottle
 from members.models import MemberProfile
 
@@ -141,3 +146,102 @@ class PublicStatsTests(APITestCase):
 
         res = self.client.get(self.url)
         self.assertEqual(res.status_code, 429)
+
+
+class IdempotencyMiddlewareTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.calls = []
+
+        def get_response(request):
+            self.calls.append(request)
+            return JsonResponse({'ok': True, 'n': len(self.calls)}, status=201)
+
+        self.middleware = IdempotencyMiddleware(get_response)
+
+    def _post(self, path='/api/test/', key='key-1', **extra):
+        request = self.factory.post(path, data='{}', content_type='application/json')
+        if key is not None:
+            request.META['HTTP_X_CLIENT_REQUEST_ID'] = key
+        request.user = None
+        for k, v in extra.items():
+            setattr(request, k, v)
+        return self.middleware(request)
+
+    def test_first_request_processes_and_stores(self):
+        res = self._post()
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(IdempotencyKey.objects.count(), 1)
+
+    def test_repeat_key_replays_stored_response(self):
+        first = self._post()
+        second = self._post()
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(second.content, first.content)
+        # The mutation ran exactly once.
+        self.assertEqual(len(self.calls), 1)
+
+    def test_different_key_processes_again(self):
+        self._post(key='a')
+        self._post(key='b')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_missing_header_passes_through(self):
+        self._post(key=None)
+        self._post(key=None)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(IdempotencyKey.objects.count(), 0)
+
+    def test_non_api_path_passes_through(self):
+        self._post(path='/other/test/')
+        self._post(path='/other/test/')
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(IdempotencyKey.objects.count(), 0)
+
+    def test_get_requests_pass_through(self):
+        request = self.factory.get('/api/test/')
+        request.META['HTTP_X_CLIENT_REQUEST_ID'] = 'key-1'
+        request.user = None
+        self.middleware(request)
+        self.middleware(request)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_in_flight_marker_returns_409(self):
+        IdempotencyKey.objects.create(
+            key='anon:key-1', method='POST', path='/api/test/'
+        )
+        res = self._post()
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(len(self.calls), 0)
+
+    def test_stale_in_flight_marker_is_taken_over(self):
+        marker = IdempotencyKey.objects.create(
+            key='anon:key-1', method='POST', path='/api/test/'
+        )
+        IdempotencyKey.objects.filter(pk=marker.pk).update(
+            created_at=timezone.now() - timedelta(minutes=30)
+        )
+        res = self._post()
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_keys_are_scoped_per_user(self):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        user = User.objects.create_user(
+            email='idem@example.com', username='idem', password='x', role='MEMBER'
+        )
+        request = self.factory.post('/api/test/', data='{}', content_type='application/json')
+        request.META['HTTP_X_CLIENT_REQUEST_ID'] = 'shared-key'
+        request.user = user
+        self.middleware(request)
+
+        anon = self.factory.post('/api/test/', data='{}', content_type='application/json')
+        anon.META['HTTP_X_CLIENT_REQUEST_ID'] = 'shared-key'
+        anon.user = None
+        self.middleware(anon)
+
+        # Same client key, different user → treated as distinct requests.
+        self.assertEqual(len(self.calls), 2)

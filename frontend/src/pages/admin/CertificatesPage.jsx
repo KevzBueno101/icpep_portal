@@ -372,6 +372,11 @@ export default function CertificatesPage() {
         event_venue: eventVenue.trim(),
         member_ids: Object.keys(selected).map((id) => Number(id)),
       })
+      if (res?.__queued) {
+        toast.success('Certificate issuance saved offline — it will run when you are back online.')
+        setIssueConfirmOpen(false)
+        return
+      }
       setIssueResult(res.data)
       setIssueConfirmOpen(false)
       setSelected({})

@@ -1,6 +1,13 @@
 import axios from 'axios'
+import {
+  enqueueMutation,
+  shouldQueueMutation,
+  newIdempotencyKey,
+  urlWithParams,
+} from './syncQueue'
+import { readCachedGet, writeCachedGet, getOfflineUid } from './offlineCache'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
+export const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
 
 // Render's free tier spins down when idle and can take ~50s to wake up, so a
 // 15s timeout turned cold starts into "Network Error" failures.
@@ -62,18 +69,152 @@ export const getRefreshToken = () =>
   localStorage.getItem(MEMBER_REFRESH_KEY) ||
   null
 
+const GET_METHODS = ['get', 'head', 'options']
+
+function isGet(config) {
+  return GET_METHODS.includes((config?.method || 'get').toLowerCase())
+}
+
+// Stable cache key for a GET: url + serialized query params.
+function cacheKeyFor(config) {
+  let key = config.url || ''
+  if (config.params && typeof config.params === 'object') {
+    try {
+      const qs = new URLSearchParams()
+      for (const [k, v] of Object.entries(config.params)) {
+        if (Array.isArray(v)) v.forEach((item) => qs.append(k, item))
+        else if (v != null) qs.append(k, v)
+      }
+      const s = qs.toString()
+      if (s) key += `?${s}`
+    } catch {
+      // fall through with the bare url
+    }
+  }
+  return key
+}
+
+// 'u' → per-user namespace (member/admin sessions), 'pub' → shared public data.
+function cacheNamespace(kind) {
+  return kind === 'pub' ? 'pub' : `u:${getOfflineUid() || 'anon'}`
+}
+
+function offlineGetResponse(config, cached) {
+  return {
+    data: cached.data,
+    status: 200,
+    statusText: 'Offline',
+    headers: {},
+    config,
+    __offline: true,
+    __cachedAt: cached.cachedAt,
+  }
+}
+
+function queuedMutationResponse(config, item) {
+  return {
+    data: {
+      detail: 'Saved offline — will sync when you are back online.',
+      queued: true,
+    },
+    status: 202,
+    statusText: 'Queued',
+    headers: {},
+    config,
+    __queued: true,
+    queueId: item.id,
+  }
+}
+
+// Serves the last-known-good GET response when the network is unreachable,
+// and write-through caches successful GETs. Real HTTP errors (4xx/5xx) are
+// never masked by the cache.
+function addOfflineGetCache(client, kind) {
+  client.interceptors.response.use(
+    (response) => {
+      const cfg = response.config
+      if (
+        cfg &&
+        isGet(cfg) &&
+        response.status === 200 &&
+        !cfg.skipOfflineCache
+      ) {
+        writeCachedGet(
+          `${cacheNamespace(kind)}:${cacheKeyFor(cfg)}`,
+          response.data
+        ).catch(() => {})
+      }
+      return response
+    },
+    async (error) => {
+      const cfg = error.config
+      if (!cfg || cfg.skipOfflineCache) return Promise.reject(error)
+      // Only network-level failures (no HTTP response at all) may fall back
+      // to the cache — a real 4xx/5xx must surface to the caller.
+      if (error.response || !isGet(cfg)) return Promise.reject(error)
+      const cached = await readCachedGet(
+        `${cacheNamespace(kind)}:${cacheKeyFor(cfg)}`
+      )
+      if (cached) return offlineGetResponse(cfg, cached)
+      return Promise.reject(error)
+    }
+  )
+}
+
+// Queues allowlisted mutations that fail without an HTTP response, then
+// returns a synthetic "queued" response so callers can show pending-sync UI.
+function addOfflineMutationQueue(client) {
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const cfg = error.config
+      if (!cfg || error.response || cfg.skipOfflineQueue) {
+        return Promise.reject(error)
+      }
+      if (isGet(cfg) || !shouldQueueMutation(cfg.url)) {
+        return Promise.reject(error)
+      }
+      try {
+        const item = await enqueueMutation({
+          method: cfg.method,
+          url: urlWithParams(cfg.url, cfg.params),
+          data: cfg.data,
+          headers: cfg.headers,
+        })
+        return queuedMutationResponse(cfg, item)
+      } catch {
+        return Promise.reject(error)
+      }
+    }
+  )
+}
+
 const api = axios.create({
   baseURL: API_BASE,
   timeout: REQUEST_TIMEOUT,
 })
 
+function stampIdempotencyKey(config) {
+  const method = (config.method || 'get').toLowerCase()
+  if (!GET_METHODS.includes(method) && shouldQueueMutation(config.url)) {
+    config.headers['X-Client-Request-Id'] =
+      config.__clientRequestId || (config.__clientRequestId = newIdempotencyKey())
+  }
+  return config
+}
+
 api.interceptors.request.use((config) => {
   const token = getAccessToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
+  // Stamp queueable mutations with an idempotency key up front: if this
+  // attempt times out but the server actually processed it, the queued
+  // replay (and the backend) can dedupe on the same key.
+  return stampIdempotencyKey(config)
 })
 
 addNetworkRetry(api)
+addOfflineGetCache(api, 'u')
+addOfflineMutationQueue(api)
 
 // Shared in-flight refresh so concurrent 401s (e.g. dashboard parallel fetches)
 // reuse ONE refresh call instead of each posting the same refresh token — the
@@ -81,7 +222,7 @@ addNetworkRetry(api)
 // and force an unwanted logout.
 let refreshPromise = null
 
-function refreshSession() {
+export function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       const refresh = getRefreshToken()
@@ -178,7 +319,11 @@ export const publicApi = axios.create({
   timeout: REQUEST_TIMEOUT,
 })
 
+publicApi.interceptors.request.use(stampIdempotencyKey)
+
 addNetworkRetry(publicApi)
+addOfflineGetCache(publicApi, 'pub')
+addOfflineMutationQueue(publicApi)
 
 export default api
 

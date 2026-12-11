@@ -140,6 +140,21 @@ class MemberStatsTests(APITestCase):
         daily = res.data['login_daily']
         self.assertEqual(daily[-1]['count'], 2)
 
+    def test_login_daily_counts_only_members(self):
+        today = timezone.localdate()
+        member = _make_user('member-login@example.com')
+        officer = _make_user('officer-login@example.com', role='OFFICER')
+        other_admin = _make_user('admin-login@example.com', role='ADMIN')
+
+        self._login_event(member, today)
+        self._login_event(officer, today)
+        self._login_event(other_admin, today)
+
+        res = self.client.get('/api/members/stats/')
+
+        daily = res.data['login_daily']
+        self.assertEqual(daily[-1]['count'], 1)
+
     def test_login_daily_excludes_events_outside_the_window(self):
         today = timezone.localdate()
         m1 = _make_user('m1@example.com')

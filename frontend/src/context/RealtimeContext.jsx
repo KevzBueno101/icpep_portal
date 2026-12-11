@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useCallback, useState } f
 import { getMemberUpdatesWsUrl } from '../utils/ws'
 import { useRefresh } from './RefreshContext'
 import { ALL_RESOURCES, CONTENT_UPDATED_EVENT, labelForResources } from '../utils/realtime'
+import { flushQueue } from '../api/syncQueue'
 
 const RealtimeContext = createContext(null)
 
@@ -71,6 +72,9 @@ export const RealtimeProvider = ({ children }) => {
         if (cancelled) return
         setConnected(true)
         attempts = 0
+        // A live socket means the backend is reachable — safe point to
+        // replay any mutations queued while offline.
+        flushQueue()
         // Resync once, only after a *successful* reconnect — not on every
         // failed attempt (that was causing a full refetch every 3 seconds).
         // Throttled too, in case the socket opens and closes in a tight loop.
