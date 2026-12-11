@@ -24,6 +24,7 @@ const ACTION_TYPE_OPTIONS = [
   { value: 'ANNOUNCEMENT_DELETED', label: 'Announcement Deleted' },
   { value: 'YEAR_END_RESET', label: 'Year-End Reset' },
   { value: 'PAYMENT_SETTINGS_UPDATED', label: 'Payment Settings Updated' },
+  { value: 'ADMIN_LOGIN', label: 'Admin Login' },
 ]
 
 const ENTITY_TYPE_OPTIONS = [
@@ -41,6 +42,7 @@ const getActionBadgeColor = (actionType) => {
   if (actionType.includes('CREATED')) return 'bg-blue-100 text-blue-700'
   if (actionType.includes('UPDATED')) return 'bg-amber-100 text-amber-700'
   if (actionType === 'YEAR_END_RESET') return 'bg-purple-100 text-purple-700'
+  if (actionType === 'ADMIN_LOGIN') return 'bg-sky-100 text-sky-700'
   return 'bg-slate-100 text-slate-700'
 }
 
@@ -67,6 +69,7 @@ const DETAIL_LABELS = {
   type: 'Type',
   fee: 'Fee',
   title: 'Title',
+  position: 'Position',
 }
 
 const formatDetailValue = (value) => {

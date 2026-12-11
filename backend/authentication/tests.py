@@ -355,6 +355,39 @@ class LoginEventTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(LoginEvent.objects.count(), 1)
 
+    def test_admin_login_writes_audit_log(self):
+        from audit_logs.models import AuditLog
+
+        admin = self._make_admin()
+        response = self.client.post('/api/auth/admin-login/', {
+            'email': 'president@example.com',
+            'password': 'Password123',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        log = AuditLog.objects.get(action_type=AuditLog.ActionType.ADMIN_LOGIN)
+        self.assertEqual(log.admin_user, admin)
+        self.assertEqual(log.entity_type, AuditLog.EntityType.USER)
+        self.assertEqual(log.entity_id, admin.id)
+        self.assertEqual(log.details.get('position'), 'President')
+
+    def test_failed_admin_login_writes_no_audit_log(self):
+        from audit_logs.models import AuditLog
+
+        self._make_admin()
+        response = self.client.post('/api/auth/admin-login/', {
+            'email': 'president@example.com',
+            'password': 'WrongPass123',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            AuditLog.objects.filter(
+                action_type=AuditLog.ActionType.ADMIN_LOGIN
+            ).count(),
+            0,
+        )
+
 
 class LoginWithEmailOrUsernameTests(APITestCase):
     def _make_member(self, **kwargs):
