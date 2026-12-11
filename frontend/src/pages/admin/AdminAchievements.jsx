@@ -156,6 +156,16 @@ const AdminAchievements = () => {
         toast.success('Milestone created successfully.')
       }
 
+      if (res?.__queued) {
+        toast.success('Milestone saved offline — it will sync when you are back online.')
+        if (imageFiles.length > 0) {
+          toast('Attached images were not included — please re-add them after syncing.', { icon: '⚠️' })
+        }
+        setShowForm(false)
+        setExpandedMilestoneId(null)
+        return
+      }
+
       // Upload images if any
       if (imageFiles.length > 0) {
         await uploadImages(res.data.id, imageFiles)

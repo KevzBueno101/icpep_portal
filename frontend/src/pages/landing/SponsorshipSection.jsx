@@ -59,10 +59,14 @@ export default function SponsorshipSection() {
       if (attachment) {
         formData.append('attachment', attachment)
       }
-      await publicApi.post('/partnership/partnership/', formData, {
+      const res = await publicApi.post('/partnership/partnership/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
-      toast.success('Partnership proposal sent successfully!')
+      if (res?.__queued) {
+        toast.success('You are offline — your proposal was saved and will be sent when you are back online.')
+      } else {
+        toast.success('Partnership proposal sent successfully!')
+      }
       setForm({ name: '', email: '', message: '' })
       setAttachment(null)
     } catch (err) {

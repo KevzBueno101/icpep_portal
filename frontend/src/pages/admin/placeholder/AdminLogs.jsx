@@ -156,7 +156,11 @@ const AdminLogs = () => {
     setCleanupBusy(true)
     try {
       const res = await api.post('/audit-logs/cleanup/')
-      toast.success(res.data.message)
+      if (res?.__queued) {
+        toast.success('Cleanup saved offline — it will run when you are back online.')
+        return
+      }
+      toast.success(res.data?.message || 'Cleanup completed.')
       fetchLogs()
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to cleanup logs.')

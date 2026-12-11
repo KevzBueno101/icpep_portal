@@ -8,6 +8,7 @@ import {
   ADMIN_REFRESH_KEY,
 } from '../api/axios'
 import { EVENTS } from '../utils/events'
+import { setOfflineUid, clearOfflineUid, clearAllCachedGets } from '../api/offlineCache'
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
@@ -89,6 +90,20 @@ export const AuthProvider = ({ children }) => {
     }
   }, [])
 
+  // Keep the offline-cache namespace in sync with the signed-in user, and
+  // wipe cached GET responses on logout so a shared device never leaks one
+  // member's data to the next session. The mutation queue is kept — queued
+  // writes still need to reach the server.
+  useEffect(() => {
+    if (loading) return
+    if (user?.id) {
+      setOfflineUid(user.id)
+    } else {
+      clearOfflineUid()
+      clearAllCachedGets()
+    }
+  }, [user?.id, loading])
+
   useEffect(() => {
     const onProfileUpdated = () => refreshUserRef.current?.()
     window.addEventListener(EVENTS.PROFILE_UPDATED, onProfileUpdated)
@@ -108,12 +123,14 @@ export const AuthProvider = ({ children }) => {
 
     const me = await api.get('/auth/me/')
     setUser(me.data)
+    setOfflineUid(me.data?.id)
     return me.data
   }
 
   const refreshUser = useCallback(async () => {
     const me = await api.get('/auth/me/')
     setUser(me.data)
+    setOfflineUid(me.data?.id)
     return me.data
   }, [])
 
@@ -133,6 +150,7 @@ export const AuthProvider = ({ children }) => {
     api.defaults.headers.common['Authorization'] = `Bearer ${res.data.tokens.access}`
 
     setUser(res.data.user)
+    setOfflineUid(res.data.user?.id)
     return res.data.user
   }
 
@@ -148,6 +166,7 @@ export const AuthProvider = ({ children }) => {
     api.defaults.headers.common['Authorization'] = `Bearer ${res.data.tokens.access}`
 
     setUser(res.data.user)
+    setOfflineUid(res.data.user?.id)
     return res.data.user
   }
 

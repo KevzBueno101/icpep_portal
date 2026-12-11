@@ -146,9 +146,15 @@ const MembershipPending = () => {
     formData.append('coe_id_image', coeIdFile)
 
     try {
-      await api.post('/members/renew/', formData, {
+      const res = await api.post('/members/renew/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
+
+      if (res?.__queued) {
+        toast.success('You are offline — your renewal was saved and will be submitted automatically when you are back online.')
+        closeRenewModal()
+        return
+      }
 
       await refreshUser()
       toast.success('Renewal request submitted. Your membership is now pending review.')

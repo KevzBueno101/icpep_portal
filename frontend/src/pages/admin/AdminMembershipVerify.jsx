@@ -69,6 +69,11 @@ const MemberMembershipVerify = () => {
         membership_status: decision,
         admin_message: adminMessage,
       })
+      if (res?.__queued) {
+        toast.success(`Decision saved offline — it will sync when you are back online.`)
+        navigate('/admin/membership', { replace: true })
+        return
+      }
       setMember(res.data)
 
       window.dispatchEvent(new CustomEvent(EVENTS.MEMBER_LIST_UPDATED))

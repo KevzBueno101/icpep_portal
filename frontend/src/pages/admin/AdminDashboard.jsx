@@ -118,6 +118,10 @@ const AdminDashboard = () => {
     try {
       const payload = { gcash_number: gcashNumber, gcash_name: gcashName }
       const res = await api.patch('/members/payment-settings/', payload)
+      if (res?.__queued) {
+        toast.success('GCash settings saved offline — they will sync when you are back online.')
+        return
+      }
       setGcashNumber(res.data.gcash_number || '')
       setGcashName(res.data.gcash_name || '')
       window.dispatchEvent(new CustomEvent(EVENTS.PAYMENT_SETTINGS_UPDATED))

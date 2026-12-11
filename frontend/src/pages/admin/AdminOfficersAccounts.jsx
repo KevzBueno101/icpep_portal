@@ -267,6 +267,13 @@ const AdminOfficersAccounts = () => {
         res = await api.post('/users/admins/', payload)
       }
 
+      if (res?.__queued) {
+        toast.success('Saved offline — it will sync when you are back online.')
+        setModalOpen(false)
+        resetForm()
+        return
+      }
+
       // refresh
       refreshOfficers()
       const resOfficers = await publicApi.get('/users/officers/roster/')

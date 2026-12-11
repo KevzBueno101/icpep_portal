@@ -230,15 +230,30 @@ export default function MemberProfile() {
         section: editForm.section,
       }
 
+      let patchResult
       if (selectedFile) {
         const fd = new FormData()
         Object.entries(patchBase).forEach(([k, v]) => {
           fd.append(k, v)
         })
         fd.append('profile_picture', selectedFile)
-        await api.patch(`/members/${profile.id}/`, fd)
+        patchResult = await api.patch(`/members/${profile.id}/`, fd)
       } else {
-        await api.patch(`/members/${profile.id}/`, patchBase)
+        patchResult = await api.patch(`/members/${profile.id}/`, patchBase)
+      }
+
+      // Offline: the profile edit is queued for sync. Password changes go
+      // through /auth/ and cannot be queued, so skip them while offline.
+      if (patchResult?.__queued) {
+        toast.success('You are offline — your profile changes were saved and will sync automatically when you are back online.')
+        if (passwordForm.new_password) {
+          toast('Password changes require an internet connection.', { icon: 'ℹ️' })
+        }
+        resetPasswordForm()
+        setEditMode(false)
+        setSelectedFile(null)
+        setPreviewUrl(null)
+        return
       }
 
       // Change password if requested
