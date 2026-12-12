@@ -22,7 +22,7 @@ const ALLOWED_ORIGIN_PATTERNS = [
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
 const ALLOWED_HEADERS =
   'accept, accept-encoding, authorization, content-type, dnt, origin, ' +
-  'user-agent, x-csrftoken, x-requested-with'
+  'user-agent, x-csrftoken, x-client-request-id, x-requested-with'
 const PREFLIGHT_MAX_AGE = '86400'
 
 function isAllowedOrigin(origin) {

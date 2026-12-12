@@ -16,6 +16,9 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from audit_logs.models import AuditLog
+from audit_logs.utils import log_action
+
 from .models import LoginEvent, PasswordResetToken
 from .serializers import (
     AdminLoginSerializer,
@@ -247,6 +250,19 @@ def admin_login(request):
         # Track admin logins for the dashboard chart.
         with contextlib.suppress(Exception):
             LoginEvent.objects.create(user=user)
+
+        # Record the login in the audit log so admins can review access.
+        # Non-critical — must never break login.
+        with contextlib.suppress(Exception):
+            log_action(
+                user=user,
+                action_type=AuditLog.ActionType.ADMIN_LOGIN,
+                entity_type=AuditLog.EntityType.USER,
+                entity_id=user.id,
+                entity_name=user.email,
+                details={'position': user.position},
+                request=request,
+            )
 
         return Response({
             'message':  f'Welcome, {position.capitalize()}!',

@@ -35,6 +35,7 @@ class AuditLog(models.Model):
         CERTIFICATE_DESIGN_DELETED = 'CERTIFICATE_DESIGN_DELETED', 'Certificate Design Deleted'
         CERTIFICATE_ISSUED = 'CERTIFICATE_ISSUED', 'Certificates Issued'
         CERTIFICATE_REVOKED = 'CERTIFICATE_REVOKED', 'Certificate Revoked'
+        ADMIN_LOGIN = 'ADMIN_LOGIN', 'Admin Login'
 
     class EntityType(models.TextChoices):
         MEMBER = 'Member', 'Member'
