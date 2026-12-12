@@ -148,21 +148,6 @@ class PublicStatsTests(APITestCase):
         self.assertEqual(res.status_code, 429)
 
 
-class ClientRequestIdCorsTests(SimpleTestCase):
-    def test_preflight_allows_client_request_id(self):
-        response = self.client.options(
-            '/api/members/',
-            HTTP_ORIGIN='http://localhost:5173',
-            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
-            HTTP_ACCESS_CONTROL_REQUEST_HEADERS=(
-                'authorization,content-type,x-client-request-id'
-            ),
-        )
-
-        allowed_headers = response.headers.get('Access-Control-Allow-Headers', '')
-        self.assertIn('x-client-request-id', allowed_headers.lower())
-
-
 class IdempotencyMiddlewareTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()

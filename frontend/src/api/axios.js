@@ -180,7 +180,6 @@ function addOfflineMutationQueue(client) {
           url: urlWithParams(cfg.url, cfg.params),
           data: cfg.data,
           headers: cfg.headers,
-          clientRequestId: cfg.__clientRequestId,
         })
         return queuedMutationResponse(cfg, item)
       } catch {

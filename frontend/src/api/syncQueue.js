@@ -150,10 +150,10 @@ export function getSyncStatus() {
 
 // ── Enqueue ──────────────────────────────────────────────────────────────────
 
-export async function enqueueMutation({ method = 'post', url, data = null, headers, clientRequestId }) {
+export async function enqueueMutation({ method = 'post', url, data = null, headers }) {
   const item = {
     id: newIdempotencyKey(),
-    clientRequestId: clientRequestId || newIdempotencyKey(),
+    clientRequestId: newIdempotencyKey(),
     method: String(method || 'post').toLowerCase(),
     url: String(url || ''),
     data: normalizePayload(data),
