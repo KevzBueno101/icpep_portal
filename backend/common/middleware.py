@@ -9,7 +9,6 @@ Only applies to /api/ unsafe methods carrying the header — everything else
 passes through untouched.
 """
 
-import contextlib
 import logging
 import random
 from datetime import timedelta
@@ -159,8 +158,10 @@ class IdempotencyMiddleware:
             # Never let bookkeeping break the real response. Drop the marker
             # so a retry is allowed to reprocess the mutation.
             logger.exception('Failed to store idempotency result')
-            with contextlib.suppress(Exception):
+            try:
                 marker.delete()
+            except Exception:
+                pass
 
     @staticmethod
     def _cleanup():
