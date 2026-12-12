@@ -100,11 +100,7 @@ const AdminAdmins = ({ refreshTrigger }) => {
     setApprovalBusyId(requestId)
     try {
       const payload = action === 'approve' ? { access_level: selectedAccessLevels[requestId] || 'RESTRICTED' } : {}
-      const actionRes = await api.post(`/users/admins/${requestId}/${action}/`, payload)
-      if (actionRes?.__queued) {
-        toast.success('Saved offline — it will sync when you are back online.')
-        return
-      }
+      await api.post(`/users/admins/${requestId}/${action}/`, payload)
       await loadPendingRequests()
       const res = await api.get('/users/admins/')
       setAdmins(res.data.results || [])
@@ -247,18 +243,6 @@ const AdminAdmins = ({ refreshTrigger }) => {
         } else {
           res = await api.patch(`/users/admins/${editAdmin.id}/`, payload)
         }
-      } else {
-        res = await api.post('/users/admins/', payload)
-      }
-
-      if (res?.__queued) {
-        toast.success('Saved offline — it will sync when you are back online.')
-        setModalOpen(false)
-        resetForm()
-        return
-      }
-
-      if (editAdmin) {
         setAdmins((prev) => (prev || []).map((item) => (item.id === editAdmin.id ? res.data.user : item)))
         // If the updated admin is the current user, refresh the auth context to update sidebar
         if (editAdmin.id === user?.id) {
@@ -266,6 +250,7 @@ const AdminAdmins = ({ refreshTrigger }) => {
         }
         toast.success('Officer account updated.')
       } else {
+        res = await api.post('/users/admins/', payload)
         setAdmins((prev) => [res.data.user, ...(prev || [])])
         toast.success('Officer account created.')
       }

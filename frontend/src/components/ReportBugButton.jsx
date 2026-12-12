@@ -90,14 +90,10 @@ export default function ReportBugButton() {
       Object.entries(form).forEach(([k, v]) => fd.append(k, v))
       if (screenshot) fd.append('screenshot', screenshot)
 
-      const res = await publicApi.post('/feedback/bug-report/', fd, {
+      await publicApi.post('/feedback/bug-report/', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
-      if (res?.__queued) {
-        toast.success('You are offline — your bug report was saved and will be sent when you are back online.')
-      } else {
-        toast.success('Bug report sent. Thank you!')
-      }
+      toast.success('Bug report sent. Thank you!')
       clearScreenshot()
       setForm((prev) => ({
         ...prev,

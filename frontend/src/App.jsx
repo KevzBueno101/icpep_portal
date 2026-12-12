@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect } from 'react'
 import { Toaster } from 'react-hot-toast'
 import NetworkStatus from './components/NetworkStatus'
 import { AuthProvider } from './context/AuthContext'
@@ -54,14 +53,9 @@ import NewAnnouncementToast from './components/NewAnnouncementToast'
 import FeedbackButton from './components/FeedbackButton'
 import ReportBugButton from './components/ReportBugButton'
 import ScrollToTopButton from './components/ScrollToTopButton'
-import { initSyncQueue } from './api/syncQueue'
 
 
 function App() {
-  useEffect(() => {
-    initSyncQueue()
-  }, [])
-
   return (
 
 

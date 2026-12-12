@@ -275,31 +275,10 @@ const AdminAnnouncement = () => {
       }
 
       if (editingAnnouncement) {
-        const patchRes = await api.patch(`/announcements/admin/${editingAnnouncement.id}/`, payload)
-        if (patchRes?.__queued) {
-          toast.success('Changes saved offline — they will sync when you are back online.')
-          setShowForm(false)
-          setEditingAnnouncement(null)
-          setFormData(emptyForm)
-          setSelectedImages([])
-          return
-        }
+        await api.patch(`/announcements/admin/${editingAnnouncement.id}/`, payload)
         toast.success('Announcement updated.')
       } else {
         const res = await api.post('/announcements/admin/', payload)
-        if (res?.__queued) {
-          // Image uploads reference the new announcement's id, which does not
-          // exist server-side yet — they cannot be queued safely.
-          toast.success('Announcement saved offline — it will be created when you are back online.')
-          if (selectedImages.length > 0) {
-            toast('Attached images were not included — please re-add them after syncing.', { icon: '⚠️' })
-          }
-          setShowForm(false)
-          setEditingAnnouncement(null)
-          setFormData(emptyForm)
-          setSelectedImages([])
-          return
-        }
         const created = res.data
         toast.success('Announcement created.')
         // Upload images for newly created announcement
@@ -361,11 +340,6 @@ const AdminAnnouncement = () => {
     setEmailBlastLoading(true)
     try {
       const res = await api.post(`/announcements/admin/${emailBlastingAnnouncement.id}/email-blast/`)
-      if (res?.__queued) {
-        toast.success('Email blast saved offline — it will send when you are back online.')
-        setEmailBlastingAnnouncement(null)
-        return
-      }
       const { sent, failed, queued, recipients } = res.data
       if (sent === 0) {
         toast.error(res.data.detail || `No emails were sent (${recipients ?? 0} recipients).`)
